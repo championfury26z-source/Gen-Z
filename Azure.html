@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azure - The Ultimate AI Editor & Generator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        :root {
+            --editor-bg: #1e1e2d; /* Dark Blue/Gray */
+            --panel-bg: #2b2b3b; /* Slightly lighter */
+            --accent-color: #3b82f6; /* Blue-600 */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--editor-bg);
+            color: #d1d5db; /* Gray-300 */
+            overflow: hidden; /* Hide main scrollbar for desktop app feel */
+        }
+        .panel {
+            background-color: var(--panel-bg);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+        }
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            background: var(--accent-color);
+            cursor: pointer;
+            border-radius: 50%;
+            margin-top: -5px;
+        }
+        .slider-thumb {
+            height: 4px;
+            border-radius: 2px;
+            background: #4b5563;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .slider-thumb::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            background: var(--accent-color);
+            cursor: pointer;
+            border-radius: 50%;
+        }
+
+        /* Responsive Scaling for the main canvas/image */
+        .workspace-container {
+            position: relative;
+            height: calc(100vh - 56px); /* Full height minus header */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+        #currentImage {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transition: filter 0.3s ease;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- Header / Menu Bar -->
+    <header class="h-14 bg-[#11111a] flex items-center justify-between px-4 shadow-lg z-10">
+        <div class="flex items-center space-x-4">
+            <h1 class="text-xl font-black text-white tracking-widest uppercase">AZURE</h1>
+            <span class="text-xs font-medium text-blue-400 border border-blue-400 px-2 py-0.5 rounded-full">AI Pro</span>
+        </div>
+        <div class="flex items-center space-x-3 text-sm">
+            <button id="downloadBtn" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1.5 px-4 rounded-lg flex items-center transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <i data-lucide="download" class="w-4 h-4 mr-2"></i>
+                Download Image
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <main class="flex flex-1 overflow-hidden">
+        
+        <!-- Left Panel: Controls -->
+        <div class="panel w-full md:w-80 flex flex-col p-4 space-y-4 overflow-y-auto">
+            
+            <!-- Tab Switcher -->
+            <div class="flex bg-gray-700/50 p-1 rounded-lg">
+                <button id="tab-editor" onclick="switchTab('editor')" class="flex-1 py-2 text-center text-sm font-semibold rounded-md transition duration-200 bg-blue-600 text-white shadow-md">
+                    <i data-lucide="paintbrush" class="w-4 h-4 inline mr-1"></i> Editor
+                </button>
+                <button id="tab-generator" onclick="switchTab('generator')" class="flex-1 py-2 text-center text-sm font-semibold rounded-md transition duration-200 text-gray-400 hover:bg-gray-700">
+                    <i data-lucide="sparkles" class="w-4 h-4 inline mr-1"></i> Generator
+                </button>
+            </div>
+
+            <!-- Editor Tab Content -->
+            <div id="content-editor" class="space-y-6">
+                
+                <div class="space-y-2">
+                    <h2 class="text-lg font-bold text-white flex items-center"><i data-lucide="image" class="w-5 h-5 mr-2 text-blue-400"></i> Source Image</h2>
+                    <label for="imageUpload" class="block w-full text-center py-3 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer hover:border-blue-500 transition duration-200">
+                        <i data-lucide="upload" class="w-5 h-5 mx-auto mb-1"></i>
+                        <span class="text-sm font-medium">Click to Upload Image</span>
+                        <input type="file" id="imageUpload" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
+                    </label>
+                    <p id="imageStatus" class="text-sm text-gray-400 italic">No image loaded.</p>
+                </div>
+
+                <div class="space-y-4">
+                    <h2 class="text-lg font-bold text-white flex items-center"><i data-lucide="sliders" class="w-5 h-5 mr-2 text-blue-400"></i> Adjustments</h2>
+                    
+                    <!-- Brightness Slider -->
+                    <div class="space-y-1">
+                        <label for="brightnessSlider" class="text-sm font-medium flex justify-between">
+                            Brightness: <span id="brightnessValue">100%</span>
+                        </label>
+                        <input type="range" id="brightnessSlider" min="50" max="200" value="100" class="w-full slider-thumb" oninput="updateFilters()">
+                    </div>
+
+                    <!-- Contrast Slider -->
+                    <div class="space-y-1">
+                        <label for="contrastSlider" class="text-sm font-medium flex justify-between">
+                            Contrast: <span id="contrastValue">100%</span>
+                        </label>
+                        <input type="range" id="contrastSlider" min="50" max="200" value="100" class="w-full slider-thumb" oninput="updateFilters()">
+                    </div>
+                    
+                    <!-- Saturate Slider -->
+                    <div class="space-y-1">
+                        <label for="saturateSlider" class="text-sm font-medium flex justify-between">
+                            Saturation: <span id="saturateValue">100%</span>
+                        </label>
+                        <input type="range" id="saturateSlider" min="0" max="300" value="100" class="w-full slider-thumb" oninput="updateFilters()">
+                    </div>
+                    
+                    <!-- Sepia Slider -->
+                    <div class="space-y-1">
+                        <label for="sepiaSlider" class="text-sm font-medium flex justify-between">
+                            Sepia: <span id="sepiaValue">0%</span>
+                        </label>
+                        <input type="range" id="sepiaSlider" min="0" max="100" value="0" class="w-full slider-thumb" oninput="updateFilters()">
+                    </div>
+
+                    <button onclick="resetFilters()" class="w-full py-2 border border-gray-600 rounded-lg text-sm text-gray-400 hover:bg-gray-700 transition duration-200">Reset Filters</button>
+                </div>
+            </div>
+
+            <!-- Generator Tab Content (Hidden by default) -->
+            <div id="content-generator" class="space-y-6 hidden">
+                <h2 class="text-lg font-bold text-white flex items-center"><i data-lucide="zap" class="w-5 h-5 mr-2 text-blue-400"></i> AI Image Generation</h2>
+                
+                <textarea id="promptInput" rows="4" class="w-full p-3 bg-gray-700/50 border border-gray-600 rounded-lg text-sm text-white focus:ring-blue-500 focus:border-blue-500 placeholder-gray-400 resize-none" placeholder="Describe the image you want to create (e.g., 'A vibrant neon city street at night, 8k photo-realistic, cinematic lighting')."></textarea>
+                
+                <button id="generateBtn" onclick="generateImage()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition duration-200 shadow-lg shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i data-lucide="image-plus" class="w-5 h-5 inline mr-2"></i>
+                    Generate Image
+                </button>
+            </div>
+            
+            <div id="messageBox" class="p-3 bg-red-800/20 text-red-300 rounded-lg text-sm hidden"></div>
+
+        </div>
+
+        <!-- Center Workspace: Image View -->
+        <div class="flex-1 workspace-container bg-gray-800/50">
+            <div id="loadingIndicator" class="hidden flex-col items-center text-white">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-white"></div>
+                <p class="mt-4 text-lg font-medium">Generating with the power of AI...</p>
+                <p class="text-sm text-gray-400">This may take a moment. Processing pixel perfection.</p>
+            </div>
+            
+            <img id="currentImage" src="https://placehold.co/800x600/2b2b3b/ffffff?text=Welcome+to+Azure" alt="Current Image" class="block">
+
+            <canvas id="offscreenCanvas" class="hidden"></canvas>
+        </div>
+
+    </main>
+
+    <script>
+        // --- Globals & Setup ---
+        const IMAGE_MODEL = "imagen-3.0-generate-002";
+        const apiKey = "";
+        
+        const currentImage = document.getElementById('currentImage');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const messageBox = document.getElementById('messageBox');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const offscreenCanvas = document.getElementById('offscreenCanvas');
+
+        // Filter Controls
+        const brightnessSlider = document.getElementById('brightnessSlider');
+        const contrastSlider = document.getElementById('contrastSlider');
+        const saturateSlider = document.getElementById('saturateSlider');
+        const sepiaSlider = document.getElementById('sepiaSlider');
+
+        // Initial setup
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            // Enable the download button if a default image is present
+            if (currentImage.src.includes('placehold.co')) {
+                downloadBtn.disabled = true;
+            } else {
+                downloadBtn.disabled = false;
+            }
+        });
+
+
+        // --- UI Logic ---
+
+        function switchTab(tabName) {
+            // Reset styles for both buttons
+            document.getElementById('tab-editor').className = 'flex-1 py-2 text-center text-sm font-semibold rounded-md transition duration-200 text-gray-400 hover:bg-gray-700';
+            document.getElementById('tab-generator').className = 'flex-1 py-2 text-center text-sm font-semibold rounded-md transition duration-200 text-gray-400 hover:bg-gray-700';
+
+            // Hide both content sections
+            document.getElementById('content-editor').classList.add('hidden');
+            document.getElementById('content-generator').classList.add('hidden');
+
+            // Apply active styles and show the selected content
+            document.getElementById(`tab-${tabName}`).classList.add('bg-blue-600', 'text-white', 'shadow-md');
+            document.getElementById(`tab-${tabName}`).classList.remove('text-gray-400', 'hover:bg-gray-700');
+            
+            document.getElementById(`content-${tabName}`).classList.remove('hidden');
+        }
+
+        function showMessage(text, isError = false) {
+            messageBox.textContent = text;
+            messageBox.classList.remove('hidden', 'bg-red-800/20', 'text-red-300', 'bg-green-800/20', 'text-green-300');
+            if (isError) {
+                messageBox.classList.add('bg-red-800/20', 'text-red-300');
+            } else {
+                messageBox.classList.add('bg-green-800/20', 'text-green-300');
+            }
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 5000);
+        }
+
+        function showLoading(message = "Processing...") {
+            currentImage.style.display = 'none';
+            loadingIndicator.style.display = 'flex';
+            loadingIndicator.querySelector('p:nth-child(2)').textContent = message;
+            document.getElementById('generateBtn').disabled = true;
+            downloadBtn.disabled = true;
+        }
+
+        function hideLoading() {
+            currentImage.style.display = 'block';
+            loadingIndicator.style.display = 'none';
+            document.getElementById('generateBtn').disabled = false;
+            if (currentImage.src !== "https://placehold.co/800x600/2b2b3b/ffffff?text=Welcome+to+Azure") {
+                downloadBtn.disabled = false;
+            }
+        }
+
+        // --- Editor Logic (Filters) ---
+
+        function updateFilters() {
+            const brightnessVal = brightnessSlider.value;
+            const contrastVal = contrastSlider.value;
+            const saturateVal = saturateSlider.value;
+            const sepiaVal = sepiaSlider.value;
+
+            document.getElementById('brightnessValue').textContent = `${brightnessVal}%`;
+            document.getElementById('contrastValue').textContent = `${contrastVal}%`;
+            document.getElementById('saturateValue').textContent = `${saturateVal}%`;
+            document.getElementById('sepiaValue').textContent = `${sepiaVal}%`;
+
+            currentImage.style.filter = `
+                brightness(${brightnessVal}%) 
+                contrast(${contrastVal}%) 
+                saturate(${saturateVal}%) 
+                sepia(${sepiaVal}%)
+            `;
+        }
+
+        function resetFilters() {
+            brightnessSlider.value = 100;
+            contrastSlider.value = 100;
+            saturateSlider.value = 100;
+            sepiaSlider.value = 0;
+            updateFilters();
+            showMessage("Filters reset to default.");
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                currentImage.src = e.target.result;
+                currentImage.onload = () => {
+                    resetFilters(); // Reset filters for the new image
+                    downloadBtn.disabled = false;
+                };
+                document.getElementById('imageStatus').textContent = `Loaded: ${file.name}`;
+                showMessage(`Image "${file.name}" loaded successfully.`);
+            };
+            reader.onerror = () => {
+                showMessage("Error loading image file.", true);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- AI Generation Logic ---
+
+        // Utility function for exponential backoff
+        async function exponentialBackoffFetch(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.status === 429 && i < maxRetries - 1) {
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        console.log(`Rate limit exceeded. Retrying in ${delay / 1000}s...`);
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        continue;
+                    }
+                    if (!response.ok) {
+                        const errorText = await response.text();
+                        throw new Error(`HTTP error! Status: ${response.status}. Details: ${errorText}`);
+                    }
+                    return response;
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                    console.error(`Fetch failed on attempt ${i + 1}:`, error);
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        async function generateImage() {
+            const prompt = document.getElementById('promptInput').value.trim();
+            if (prompt.length < 10) {
+                showMessage("Please enter a detailed prompt (at least 10 characters) for the AI.", true);
+                return;
+            }
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:predict?key=${apiKey}`;
+            
+            const payload = { 
+                instances: [{ prompt: prompt }], 
+                parameters: { 
+                    sampleCount: 1,
+                    outputMimeType: "image/png"
+                } 
+            };
+
+            showLoading("Azure AI is visualizing your creation...");
+
+            try {
+                const response = await exponentialBackoffFetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                
+                if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                    const base64Data = result.predictions[0].bytesBase64Encoded;
+                    const imageUrl = `data:image/png;base64,${base64Data}`;
+                    
+                    // Display the generated image
+                    currentImage.src = imageUrl;
+                    currentImage.onload = () => {
+                        resetFilters(); // Allow editing of the generated image
+                        showMessage("Image successfully generated and loaded!", false);
+                    };
+
+                } else {
+                    const errorMessage = result.error?.message || "AI generation failed: Could not retrieve image data.";
+                    showMessage(errorMessage, true);
+                    currentImage.src = "https://placehold.co/800x600/4e2d2d/ffffff?text=Generation+Failed";
+                }
+
+            } catch (error) {
+                console.error("Gemini API call failed:", error);
+                showMessage(`Fatal API Error: ${error.message}`, true);
+                currentImage.src = "https://placehold.co/800x600/4e2d2d/ffffff?text=API+Error";
+
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // --- Export Logic ---
+
+        function downloadImage() {
+            if (currentImage.src.includes('placehold.co')) {
+                 showMessage("Please load or generate an image first!", true);
+                 return;
+            }
+
+            // 1. Ensure the canvas is the correct size
+            offscreenCanvas.width = currentImage.naturalWidth || currentImage.width;
+            offscreenCanvas.height = currentImage.naturalHeight || currentImage.height;
+            const ctx = offscreenCanvas.getContext('2d');
+            
+            // 2. Apply current image filters to the canvas context
+            const currentFilter = currentImage.style.filter;
+            ctx.filter = currentFilter;
+
+            // 3. Draw the image onto the canvas
+            const img = new Image();
+            img.crossOrigin = "anonymous"; // Needed for drawing external images, though our sources are internal/base64
+            img.onload = () => {
+                ctx.clearRect(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+                ctx.drawImage(img, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+                
+                // 4. Create a download link from the canvas data
+                const dataURL = offscreenCanvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = dataURL;
+                
+                // Determine file name
+                const isGenerated = document.getElementById('promptInput').value.trim().length > 0 && !currentImage.src.startsWith('data:image/png;base64,'); // Heuristic
+                const filename = isGenerated ? 'azure_ai_generation.png' : 'azure_edited_image.png';
+
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                
+                showMessage(`Image downloaded as "${filename}".`);
+            };
+            img.src = currentImage.src;
+
+            downloadBtn.disabled = true; // Temporary disable to prevent double clicks during processing
+            setTimeout(() => { downloadBtn.disabled = false; }, 1000);
+        }
+
+        downloadBtn.addEventListener('click', downloadImage);
+        
+    </script>
+</body>
+</html>
